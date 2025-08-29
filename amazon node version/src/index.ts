@@ -18,6 +18,7 @@ interface User {
     sessionToken: string;
     accessToken: string;
     bbCandidateId: string;
+    cookie: string;
     headers?: any;
 }
 
@@ -64,13 +65,13 @@ let processedCount = 0;
 let errorCount = 0;
 
 // Get schedules - cached but unlimited concurrent
-async function getSchedules(jobId: string): Promise<any[]> {
+async function getSchedules(jobId: string, sessionToken: string): Promise<any[]> {
     if (schedulesCache.has(jobId)) {
         return schedulesCache.get(jobId) || [];
     }
 
     try {
-        const schedules = await getSchedulesForJob(jobId);
+        const schedules = await getSchedulesForJob(jobId, sessionToken);
         const data = schedules || [];
         schedulesCache.set(jobId, data);
         return data;
@@ -88,7 +89,12 @@ async function getJobs(user: User): Promise<any[]> {
     }
 
     try {
-        const result = await getJobsFromCA({ url, headers: user.headers });
+        // Use appropriate API based on location
+        const isUSLocation = user.location.includes("NY") || user.location.includes("US");
+        const result = isUSLocation 
+            ? await getJobsFromUS({ url, headers: user.headers })
+            : await getJobsFromCA({ url, headers: user.headers });
+            
         const jobCards = result?.data?.searchJobCardsByLocation?.jobCards || [];
         jobsCache.set(cacheKey, jobCards);
         return jobCards;
@@ -120,7 +126,7 @@ async function processUser(user: User): Promise<void> {
             }
 
             try {
-                const schedules = await getSchedules(jobInfo.jobId);
+                const schedules = await getSchedules(jobInfo.jobId, user.sessionToken);
                 console.log("shifts---->",schedules)
                 // Create ALL applications simultaneously - no limits
                 const applicationPromises = schedules.map(async (schedule) => {
@@ -129,10 +135,9 @@ async function processUser(user: User): Promise<void> {
                             jobInfo.jobId,
                             schedule.scheduleId,
                             user.bbCandidateId,
-                            user.accessToken,
-                            createApplicationURL,
+                            user.sessionToken,
                             jobInfo,
-                            user.sessionToken
+                            user.cookie
                         );
                         processedCount++;
                     } catch (error) {
@@ -181,7 +186,9 @@ async function initializeUsers(): Promise<void> {
                 groupedUsers[loc] = [];
                 availableLocations.push(loc);
             }
+            // Generate headers with auth token AND add cookie
             user.headers = generateHeaderWithAuthToken(user.sessionToken);
+            user.headers.cookie = user.cookie; // Add cookie for Amazon API calls
             groupedUsers[loc].push(user);
         });
 
@@ -317,7 +324,7 @@ app.post("/restart", async (req, res) => {
 
 // User CRUD operations
 app.post("/user", async (req, res) => {
-    const { id, name, email, location, sessionToken, accessToken, bbCandidateId } = req.body;
+    const { id, name, email, location, sessionToken, accessToken, bbCandidateId, cookie } = req.body;
 
     try {
         let user;
@@ -325,11 +332,11 @@ app.post("/user", async (req, res) => {
         if (id) {
             user = await prisma.user.update({
                 where: { id },
-                data: { name, email, location, sessionToken, accessToken, bbCandidateId },
+                data: { name, email, location, sessionToken, accessToken, bbCandidateId, cookie },
             });
         } else {
             user = await prisma.user.create({
-                data: { name, email, location, sessionToken, accessToken, bbCandidateId },
+                data: { name, email, location, sessionToken, accessToken, bbCandidateId, cookie },
             });
         }
 

@@ -1,5 +1,5 @@
 import axios from "axios";
-import { COMMON_HEADERS } from "../../consts";
+import { generateHeaderWithAuthToken, url } from "../../consts";
 
 interface ScheduleCard {
   scheduleId: string;
@@ -25,10 +25,8 @@ interface SearchScheduleResponse {
   };
 }
 
-export async function getSchedulesForJob(jobId: string): Promise<ScheduleCard[] | null> {
+export async function getSchedulesForJob(jobId: string, sessionToken: string): Promise<ScheduleCard[] | null> {
   const start = Date.now();
-
-  const url = "https://e5mquma77feepi2bdn4d6h3mpu.appsync-api.us-east-1.amazonaws.com/graphql";
 
   const graphqlQuery = `
     query searchScheduleCards($searchScheduleRequest: SearchScheduleRequest!) {
@@ -72,10 +70,12 @@ export async function getSchedulesForJob(jobId: string): Promise<ScheduleCard[] 
   };
 
   try {
+    const headers = generateHeaderWithAuthToken(sessionToken);
+    
     const response = await axios.post<SearchScheduleResponse>(
       url,
       { query: graphqlQuery, variables },
-      { headers: COMMON_HEADERS }
+      { headers }
     );
 
     const end = Date.now();

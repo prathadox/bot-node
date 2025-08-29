@@ -1,6 +1,7 @@
 // index.ts
 import axios from "axios";
 import { sendMessage } from "..";
+import { createApplicationURL, generateHeaderWithAuthToken } from "../../consts";
 
 interface CreateApplicationPayload {
   jobId: string;
@@ -21,8 +22,7 @@ export async function createApplication(
   jobId: string,
   scheduleId: string,
   bbCandidateId: string,
-  accessToken: string,
-  API_URL: string,
+  sessionToken: string,
   jobData: JobData,
   cookie: string
 ): Promise<boolean> { 
@@ -34,30 +34,27 @@ export async function createApplication(
     activeApplicationCheckEnabled: true,
   };
 
+  console.log("📤 Request payload:", JSON.stringify(payload, null, 2));
+  console.log("🔗 API URL:", createApplicationURL);
 
+  // Generate proper headers with auth token
+  const headers = generateHeaderWithAuthToken(sessionToken);
+  headers.cookie = cookie;
+  headers["referer"] = `https://hiring.amazon.com/application/us/?CS=true&jobId=${jobId}&locale=en-US&scheduleId=${scheduleId}&ssoEnabled=1`;
+  headers["accept"] = "application/json, text/plain, */*";
+  headers["content-type"] = "application/json;charset=UTF-8";
+  headers["bb-ui-version"] = "bb-ui-v2";
 
   try {
-    const response = await axios.post(API_URL, payload, {
-      headers: {
-        accept: "application/json, text/plain, */*",
-        cookie: cookie,
-        authorization: accessToken,
-        "bb-ui-version": "bb-ui-v2",
-        "cache-control": "no-cache",
-        "content-type": "application/json;charset=UTF-8",
-        origin: "https://hiring.amazon.com",
-        pragma: "no-cache",
-        referer: `https://hiring.amazon.com/application/us/?CS=true&jobId=${jobId}&locale=en-US&scheduleId=${scheduleId}&ssoEnabled=1`,
-        "user-agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36",
-      },
+    const response = await axios.post(createApplicationURL, payload, {
+      headers,
       withCredentials: true,
     });
 
     console.log("response--->",response.data)
 
     if(response.status === 200 || response.status === 201){
-      const notification = {
+      const notification = {  
           Title: jobData.jobTitle,
           Location: jobData.locationName,
           Type: jobData.jobType,

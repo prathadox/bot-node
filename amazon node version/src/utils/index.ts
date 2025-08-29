@@ -8,7 +8,7 @@ export async function sendMessage(text: any) {
       📍 ${text.Location}
       🦺 ${text.Title}
       🗓 ${text.Type}
-      🕒 Schedule Count: ${text.Employement_Type}
+      🕒 Employment Type: ${text.Employment_Type}
       reminder to complete the application - darshan solanki
       ————————————————`;
 
